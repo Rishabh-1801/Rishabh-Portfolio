@@ -30,6 +30,42 @@ interface Category {
 /* ── Helpers ── */
 const API_URL = "https://portfolio-backend-yq4h.onrender.com/api/learning/";
 
+const fallbackCategories: Category[] = [
+  {
+    id: 1,
+    name: "Data Analytics",
+    icon: "📊",
+    description:
+      "Exploring data, building dashboards and deriving insights using Excel and Power BI.",
+    color: "#c2a4ff",
+    skills: [
+      { id: 1, name: "Microsoft Excel", level: "intermediate", progress: 70 },
+      { id: 2, name: "Power BI", level: "intermediate", progress: 60 },
+      { id: 3, name: "Dashboard Design", level: "intermediate", progress: 65 },
+      { id: 4, name: "Data Cleaning", level: "beginner", progress: 50 },
+      { id: 5, name: "DAX Formulas", level: "beginner", progress: 40 },
+    ],
+    posts: [
+      {
+        id: 1,
+        title: "Building My First Excel Dashboard",
+        summary:
+          "Created a fully interactive sales dashboard in Excel using Pivot Tables, Slicers and conditional formatting.",
+        tags_list: ["Excel", "Dashboard", "Pivot Tables"],
+        created_at: "2026-06-05T08:57:33.503220Z",
+      },
+      {
+        id: 2,
+        title: "Power BI – Dashboard",
+        summary:
+          "Connected live data sources, designed a KPI dashboard with cards, bar charts and slicers in Power BI Desktop.",
+        tags_list: ["Power BI", "Dashboard", "KPI", "DAX"],
+        created_at: "2026-06-05T08:57:33.507853Z",
+      },
+    ],
+  },
+];
+
 const levelLabel: Record<string, string> = {
   beginner: "Beginner",
   intermediate: "Intermediate",
@@ -37,26 +73,37 @@ const levelLabel: Record<string, string> = {
 };
 
 const Learning = () => {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [active, setActive] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [categories, setCategories] = useState<Category[]>(fallbackCategories);
+  const [active, setActive] = useState<number | null>(fallbackCategories[0].id);
 
   useEffect(() => {
-    fetch(API_URL)
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+
+    fetch(API_URL, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error("API error");
         return r.json();
       })
       .then((data: Category[]) => {
-        setCategories(data);
-        if (data.length > 0) setActive(data[0].id);
-        setLoading(false);
+        if (Array.isArray(data) && data.length > 0) {
+          setCategories(data);
+          setActive((prev) =>
+            data.some((c) => c.id === prev) ? prev : data[0].id
+          );
+        }
       })
       .catch(() => {
-        setError(true);
-        setLoading(false);
+        // Keep showing fallback data when backend is unavailable or slow
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
       });
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, []);
 
   const current = categories.find((c) => c.id === active) ?? null;
@@ -74,29 +121,13 @@ const Learning = () => {
           </p>
         </div>
 
-        {loading && (
-          <div className="learning-state">
-            <div className="learning-spinner" />
-            <p>Loading…</p>
-          </div>
-        )}
-
-        {error && (
-          <div className="learning-state learning-error">
-            <span>⚠️</span>
-            <p>
-              Couldn't reach the backend. Please try again later.
-            </p>
-          </div>
-        )}
-
-        {!loading && !error && categories.length === 0 && (
+        {categories.length === 0 && (
           <div className="learning-state">
             <p>No learning items yet — add some from the Django admin!</p>
           </div>
         )}
 
-        {!loading && !error && categories.length > 0 && (
+        {categories.length > 0 && (
           <div className="learning-body">
             {/* ── Tab row ── */}
             <div className="learning-tabs">
