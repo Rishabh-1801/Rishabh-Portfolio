@@ -19,66 +19,125 @@ interface Project {
 
 const API_URL = "https://portfolio-backend-yq4h.onrender.com/api/work/";
 
+const fallbackProjects: Project[] = [
+  {
+    number: "01",
+    name: "OmnexaAI",
+    category: "Company Website",
+    description:
+      "A modern, fully responsive company website with Django backend, Bootstrap 5 frontend, and particles.js animations.",
+    tech: "Python · Django · Bootstrap 5 · JavaScript · HTML · CSS",
+    link: "https://omnexaai.com",
+    image: "/images/omnexaai.png",
+  },
+  {
+    number: "02",
+    name: "Personal Portfolio v1",
+    category: "Portfolio Website",
+    description:
+      "My first personal portfolio — responsive, clean, and professional with smooth scroll animations.",
+    tech: "HTML5 · CSS3 · Bootstrap 5 · JavaScript · AOS.js",
+    link: "#",
+    image: "/images/portfolio-3d.png",
+  },
+  {
+    number: "03",
+    name: "Sokhda Nagrik Mandal",
+    category: "Mobile Application",
+    description:
+      "A community-focused mobile application currently in development using Flutter, designed to connect and serve the members of Sokhda Nagrik Mandal.",
+    tech: "Flutter · Dart · Cross-platform Development",
+    link: "#",
+    image: "/images/placeholder.webp",
+  },
+];
+
 const Work = () => {
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[]>(fallbackProjects);
 
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchProjects = async () => {
       try {
-        const response = await fetch(API_URL);
+        const response = await fetch(API_URL, { signal: controller.signal });
+        if (!response.ok) return;
         const data = await response.json();
-        setProjects(data);
+        if (Array.isArray(data) && data.length > 0) {
+          setProjects(data);
+        }
       } catch (error) {
-        console.error("Error fetching projects:", error);
+        if ((error as Error).name !== "AbortError") {
+          console.error("Error fetching projects, using fallback data:", error);
+        }
       }
     };
     fetchProjects();
+
+    return () => controller.abort();
   }, []);
 
-  useGSAP(() => {
-    if (projects.length === 0) return;
+  useGSAP(
+    () => {
+      if (projects.length === 0) return;
 
-    let mm = gsap.matchMedia();
+      const mm = gsap.matchMedia();
 
-    mm.add("(min-width: 900px)", () => {
-      let translateX: number = 0;
-
-      function setTranslateX() {
+      mm.add("(min-width: 900px)", () => {
         const box = document.getElementsByClassName("work-box");
-        const rectLeft = document
-          .querySelector(".work-container")!
-          .getBoundingClientRect().left;
-        const rect = box[0].getBoundingClientRect();
-        const parentWidth = box[0].parentElement!.getBoundingClientRect().width;
-        let padding: number =
-          parseInt(window.getComputedStyle(box[0]).padding) / 2;
-        translateX = rect.width * box.length - (rectLeft + parentWidth) + padding;
-      }
+        const container = document.querySelector(".work-container");
+        if (box.length === 0 || !container || !box[0].parentElement) return;
 
-      setTranslateX();
+        let translateX = 0;
 
-      let timeline = gsap.timeline({
-        scrollTrigger: {
-          trigger: ".work-section",
-          start: "top top",
-          end: `+=${translateX}`, // Use actual scroll width
-          scrub: true,
-          pin: true,
-          id: "work",
-        },
-      });
+        function setTranslateX() {
+          const rectLeft = container!.getBoundingClientRect().left;
+          const rect = box[0].getBoundingClientRect();
+          const parentWidth =
+            box[0].parentElement!.getBoundingClientRect().width;
+          const padding =
+            parseInt(window.getComputedStyle(box[0]).padding) / 2;
+          translateX = Math.max(
+            0,
+            rect.width * box.length - (rectLeft + parentWidth) + padding
+          );
+        }
 
-      timeline.to(".work-flex", {
-        x: -translateX,
-        ease: "none",
+        setTranslateX();
+
+        if (translateX <= 0) return;
+
+        const timeline = gsap.timeline({
+          scrollTrigger: {
+            trigger: ".work-section",
+            start: "top top",
+            end: `+=${translateX}`,
+            scrub: true,
+            pin: true,
+            id: "work",
+            invalidateOnRefresh: true,
+          },
+        });
+
+        timeline.to(".work-flex", {
+          x: -translateX,
+          ease: "none",
+        });
+
+        ScrollTrigger.refresh();
+
+        return () => {
+          timeline.kill();
+          ScrollTrigger.getById("work")?.kill();
+        };
       });
 
       return () => {
-        timeline.kill();
-        ScrollTrigger.getById("work")?.kill();
+        mm.revert();
       };
-    });
-  }, { dependencies: [projects] });
+    },
+    { dependencies: [projects], revertOnUpdate: true }
+  );
   return (
     <div className="work-section" id="work">
       <div className="work-container section-container">
