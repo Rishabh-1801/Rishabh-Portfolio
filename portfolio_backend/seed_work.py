@@ -19,27 +19,18 @@ projects = [
   },
   {
     "number": "02",
-    "name": "Personal Portfolio v1",
-    "category": "Portfolio Website",
-    "description": "My first personal portfolio — responsive, clean, and professional with smooth scroll animations.",
-    "tech": "HTML5 · CSS3 · Bootstrap 5 · JavaScript · AOS.js",
-    "link": "#",
-    "image": "/images/portfolio-3d.png",
+    "name": "AIVerse",
+    "category": "AI Research & Evaluation Lab",
+    "description": "Enterprise AI model research, benchmarking, hallucination detection, and RAG evaluation platform with live API telemetry.",
+    "tech": "Next.js 15 · TypeScript · FastAPI · PostgreSQL · Redis · Recharts",
+    "link": "https://aiverse-eta.vercel.app/",
+    "image": "/images/aiverse.jpg",
     "order": 1
-  },
-  {
-    "number": "03",
-    "name": "Sokhda Nagrik Mandal",
-    "category": "Mobile Application",
-    "description": "A community-focused mobile application currently in development using Flutter, designed to connect and serve the members of Sokhda Nagrik Mandal.",
-    "tech": "Flutter · Dart · Cross-platform Development",
-    "link": "#",
-    "image": "/images/placeholder.webp",
-    "order": 2
   },
 ]
 
+WorkProject.objects.exclude(number__in=[p['number'] for p in projects]).delete()
 for p in projects:
-    WorkProject.objects.get_or_create(number=p['number'], defaults=p)
+    WorkProject.objects.update_or_create(number=p['number'], defaults=p)
 
 print("Work projects seeded successfully.")
